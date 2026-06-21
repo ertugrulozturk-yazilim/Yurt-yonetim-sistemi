@@ -358,6 +358,11 @@ public class Database {
         } catch (Exception e) { e.printStackTrace(); }
         return 0;
     }
+    // Database.java dosyasının en altına, diğer metotların yanına ekle:
+
+    public Connection getConnection() {
+        return DatabaseConnection.getInstance().getConnection();
+    }
 
     // Doluluk oranını hesaplar
     public String getOccupancyRate() {

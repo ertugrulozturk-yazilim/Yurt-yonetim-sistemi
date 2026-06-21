@@ -54,15 +54,39 @@ public class StudentPanel extends JFrame {
     // Sol menüyü oluşturur
     private JPanel createSidebar() {
         JPanel sidebar = new JPanel(new MigLayout("wrap, fillx, insets 20 15 20 15", "[fill]", "[]40[]10[]10[]10[]push[]")) {
+
+            private Image sidebarBg;
+
+            // Arka plan resmini güvenli yükleme
+            {
+                try {
+                    // 1. Önce kaynaklardan dene (/aaaaa.png)
+                    java.net.URL url = getClass().getResource("/aaaaa.png");
+
+                    if (url != null) {
+                        sidebarBg = javax.imageio.ImageIO.read(url);
+                    } else {
+                        // 2. Bulamazsa dosya yolundan dene (IDE yedeği)
+                        java.io.File f = new java.io.File("src/main/resources/aaaaa.png");
+                        if (f.exists()) {
+                            sidebarBg = javax.imageio.ImageIO.read(f);
+                        }
+                    }
+                } catch (Exception e) {
+                    System.err.println("Sidebar resmi yüklenemedi: " + e.getMessage());
+                }
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2d = (Graphics2D) g;
                 g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-                ImageIcon icon = new ImageIcon("src/main/resources/aaaaa.png");
-                if (icon.getIconWidth() > 0) {
-                    g2d.drawImage(icon.getImage(), 0, 0, getWidth(), getHeight(), this);
+
+                if (sidebarBg != null) {
+                    g.drawImage(sidebarBg, 0, 0, getWidth(), getHeight(), this);
                 } else {
+                    // Resim yoksa gradient arka plan
                     GradientPaint gp = new GradientPaint(0, 0, new Color(31, 31, 31), 0, getHeight(), new Color(44, 53, 37));
                     g2d.setPaint(gp);
                     g2d.fillRect(0, 0, getWidth(), getHeight());
@@ -70,9 +94,27 @@ public class StudentPanel extends JFrame {
             }
         };
 
+        // --- LOGO YÜKLEME KISMI (DÜZELTİLDİ) ---
         JLabel lblBrand = new JLabel();
-        ImageIcon logoIcon = new ImageIcon("src/main/resources/kyk.png");
-        if (logoIcon.getIconWidth() > 0) {
+        ImageIcon logoIcon = null;
+
+        try {
+            // 1. Classpath üzerinden yüklemeyi dene (/kyk.png)
+            java.net.URL logoUrl = getClass().getResource("/kyk.png");
+            if (logoUrl != null) {
+                logoIcon = new ImageIcon(logoUrl);
+            } else {
+                // 2. Dosya sisteminden yüklemeyi dene
+                java.io.File f = new java.io.File("src/main/resources/kyk.png");
+                if (f.exists()) {
+                    logoIcon = new ImageIcon(f.getAbsolutePath());
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Logo yüklenirken hata: " + e.getMessage());
+        }
+
+        if (logoIcon != null && logoIcon.getIconWidth() > 0) {
             Image scaledLogo = logoIcon.getImage().getScaledInstance(130, -1, Image.SCALE_SMOOTH);
             lblBrand.setIcon(new ImageIcon(scaledLogo));
         } else {
@@ -80,6 +122,7 @@ public class StudentPanel extends JFrame {
             lblBrand.putClientProperty(FlatClientProperties.STYLE, "font: Serif bold +12; foreground: #ffffff");
         }
         sidebar.add(lblBrand, "align center");
+        // ----------------------------------------
 
         JSeparator sep = new JSeparator();
         sep.setForeground(new Color(255, 255, 255, 50));
@@ -106,7 +149,7 @@ public class StudentPanel extends JFrame {
                         "focusWidth: 0; " +
                         "margin: 10,20,10,20"
         );
-        // Hizalama Java koduyla yapıldı (Stil stringinden silindi)
+        // Hizalama Java koduyla yapıldı
         btnLogout.setHorizontalAlignment(SwingConstants.LEFT);
 
         sidebar.add(btnLogout, "bottom");
@@ -341,8 +384,6 @@ public class StudentPanel extends JFrame {
         field.setEditable(false);
         field.setBackground(new Color(246, 246, 240));
         field.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-
-        // Not: 'arc' stili TextField için hata verdiği için kaldırıldı.
         return field;
     }
 

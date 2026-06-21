@@ -2,6 +2,7 @@ package view;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import db.Database;
+import db.StudentDAO; // Silme işlemi için DAO sınıfı
 import model.LeaveRequest;
 import model.Student;
 import net.miginfocom.swing.MigLayout;
@@ -25,37 +26,36 @@ public class StudentManagementPanel extends JPanel {
         initUI();
     }
 
-    // Arayüz bileşenlerini oluşturur
     private void initUI() {
-        setLayout(new MigLayout("fill, insets 30 40 30 40", "[grow]", "[]20[]20[grow]"));
+        // Layout: Üstte filtreler, Ortada tablo, En altta işlem butonları
+        setLayout(new MigLayout("fill, insets 30 40 30 40", "[grow]", "[]20[]20[grow]20[]"));
         setOpaque(false);
 
+        // --- 1. BAŞLIK ---
         JLabel lblTitle = new JLabel("Öğrenci Yönetimi ve Sorgulama");
         lblTitle.putClientProperty(FlatClientProperties.STYLE, "font: Serif bold +24; foreground: #333");
         add(lblTitle, "wrap");
 
+        // --- 2. FİLTRELEME ALANI ---
         JPanel filterPanel = new JPanel(new MigLayout("fillx, insets 0, gap 20", "[grow]20[grow]", "[]"));
         filterPanel.setOpaque(false);
 
-        // --- SOL KUTU: İSİM İLE ARAMA ---
+        // Sol: İsim Arama
         JPanel pnlNameSearch = createCard("Öğrenci Ara");
         txtSearchName = new JTextField();
         txtSearchName.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Öğrenci adı veya soyadı...");
-
-        JButton btnSearchName = createButton("Ara", new Color(118, 142, 82));
+        JButton btnSearchName = createButton("Ara", new Color(118, 142, 82)); // Yeşil ton
 
         pnlNameSearch.add(txtSearchName, "growx, pushx, split 2, h 35!");
         pnlNameSearch.add(btnSearchName, "width 80!, h 35!");
 
-        // --- SAĞ KUTU: TARİH İLE İZİN SORGULAMA ---
+        // Sağ: Tarih Arama
         JPanel pnlDateSearch = createCard("İzinli Öğrenci Listele");
         txtStartDate = new JTextField(LocalDate.now().toString());
         txtEndDate = new JTextField(LocalDate.now().plusDays(7).toString());
-
         txtStartDate.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "YYYY-AA-GG");
         txtEndDate.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "YYYY-AA-GG");
-
-        JButton btnFilterDate = createButton("Listele", new Color(187, 189, 149));
+        JButton btnFilterDate = createButton("Listele", new Color(187, 189, 149)); // Açık yeşil
 
         pnlDateSearch.add(new JLabel("Başlangıç:"), "split 5");
         pnlDateSearch.add(txtStartDate, "width 100!, h 35!");
@@ -65,11 +65,10 @@ public class StudentManagementPanel extends JPanel {
 
         filterPanel.add(pnlNameSearch, "grow");
         filterPanel.add(pnlDateSearch, "grow");
-
         add(filterPanel, "wrap, growx");
 
-        // Tablo yapısı
-        String[] cols = {"ID / Oda", "Ad Soyad", "İletişim / Durum", "Detay"};
+        // --- 3. TABLO ALANI ---
+        String[] cols = {"ID", "Ad Soyad", "Oda No", "Telefon / Durum"};
         tableModel = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };
@@ -84,27 +83,49 @@ public class StudentManagementPanel extends JPanel {
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.getViewport().setBackground(Color.WHITE);
+        add(scrollPane, "grow, wrap"); // Tablodan sonra alt satıra geç
 
-        add(scrollPane, "grow");
+        // --- 4. İŞLEM BUTONLARI ---
+        JPanel actionPanel = new JPanel(new MigLayout("insets 0, fillx", "[push][][]", "[]"));
+        actionPanel.setOpaque(false);
 
-        // Aksiyonlar
+        JButton btnAddStudent = createButton("Yeni Öğrenci Ekle", new Color(52, 152, 219)); // Mavi Buton
+        JButton btnDeleteStudent = createButton("Seçili Öğrenciyi Sil", new Color(231, 76, 60)); // Kırmızı Buton
+
+        // Buton Olayları (Actions)
+        btnAddStudent.addActionListener(e -> {
+            new AddStudentFrame().setVisible(true);
+        });
+
+        btnDeleteStudent.addActionListener(e -> deleteSelectedStudent());
+
+        // Butonları panele ekle
+        actionPanel.add(btnAddStudent, "w 160!, h 40!");
+        actionPanel.add(btnDeleteStudent, "gapleft 15, w 160!, h 40!");
+
+        add(actionPanel, "growx");
+
+        // Mevcut Arama Aksiyonları
         btnSearchName.addActionListener(e -> searchStudent());
         txtSearchName.addActionListener(e -> searchStudent());
         btnFilterDate.addActionListener(e -> searchLeaves());
+
+        // --- KRİTİK EKLEME ---
+        // Sayfa açılır açılmaz boş arama yaparak tüm listeyi getirir.
+        searchStudent();
     }
 
-    // İsme göre öğrenci arar
+    // --- FONKSİYONLAR ---
+
+    // 1. İsimle Arama
     private void searchStudent() {
         String name = txtSearchName.getText().trim();
-        if (name.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Lütfen bir isim giriniz.");
-            return;
-        }
+        // İsim boşsa DAO zaten hepsini getirir, o yüzden ekstra if kontrolüne gerek yok.
         List<Student> students = Database.getInstance().searchStudentsByName(name);
         updateTableForStudents(students);
     }
 
-    // Tarihe göre izin arar
+    // 2. İzin Tarihi Arama
     private void searchLeaves() {
         try {
             LocalDate start = LocalDate.parse(txtStartDate.getText());
@@ -114,22 +135,59 @@ public class StudentManagementPanel extends JPanel {
                 JOptionPane.showMessageDialog(this, "Başlangıç tarihi bitişten büyük olamaz.");
                 return;
             }
-
             List<LeaveRequest> leaves = Database.getInstance().searchLeavesByDate(start, end);
             updateTableForLeaves(leaves);
-
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Tarih formatı hatalı! (YYYY-AA-GG formatında olmalı)\n" + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Tarih formatı hatalı! (Örn: 2023-12-31)\n" + ex.getMessage());
         }
     }
 
-    // Tabloyu öğrenci verisiyle doldurur
+    // 3. Öğrenci Silme
+    private void deleteSelectedStudent() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Lütfen silmek istediğiniz öğrenciyi tablodan seçiniz.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // Güvenlik: Eğer şu an "İzin Listesi" görüntüleniyorsa silme yapma
+        if (!tableModel.getColumnName(0).equals("ID")) {
+            JOptionPane.showMessageDialog(this, "Silme işlemi yapmak için lütfen önce 'Öğrenci Ara' kısmından öğrenci listelemesi yapınız.");
+            return;
+        }
+
+        // Tablodan ID ve İsim bilgisini al
+        int id = Integer.parseInt(tableModel.getValueAt(selectedRow, 0).toString());
+        String name = tableModel.getValueAt(selectedRow, 1).toString();
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "'" + name + "' isimli öğrenciyi silmek istediğinize emin misiniz?",
+                "Silme Onayı", JOptionPane.YES_NO_OPTION);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            StudentDAO dao = new StudentDAO();
+            boolean success = dao.deleteStudent(id);
+
+            if (success) {
+                JOptionPane.showMessageDialog(this, "Öğrenci başarıyla silindi.");
+                // Listeyi yenile
+                searchStudent();
+            } else {
+                JOptionPane.showMessageDialog(this, "Hata: Öğrenci silinemedi.", "Hata", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    // --- YARDIMCI METOTLAR ---
+
     private void updateTableForStudents(List<Student> students) {
         tableModel.setRowCount(0);
+        // Sütun başlıklarını öğrenciye göre ayarla
         tableModel.setColumnIdentifiers(new String[]{"ID", "Ad Soyad", "Oda No", "Telefon"});
 
         if (students.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Kriterlere uygun kayıt bulunamadı.");
+            // İlk açılışta veya aramada sonuç yoksa uyarı verebiliriz veya boş bırakabiliriz.
+            // JOptionPane.showMessageDialog(this, "Kayıt bulunamadı.");
             return;
         }
 
@@ -143,18 +201,17 @@ public class StudentManagementPanel extends JPanel {
         }
     }
 
-    // Tabloyu izin verisiyle doldurur
     private void updateTableForLeaves(List<LeaveRequest> leaves) {
         tableModel.setRowCount(0);
-        tableModel.setColumnIdentifiers(new String[]{"Öğrenci Adı", "Başlangıç Tarihi", "Bitiş Tarihi", "İzin Sebebi"});
+        // Sütun başlıklarını izine göre ayarla
+        tableModel.setColumnIdentifiers(new String[]{"Öğrenci Adı", "Başlangıç", "Bitiş", "Sebep"});
 
         if (leaves.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Bu tarih aralığında izinli öğrenci yok.");
+            JOptionPane.showMessageDialog(this, "Bu tarihlerde izinli öğrenci yok.");
             return;
         }
 
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-
         for (LeaveRequest lr : leaves) {
             tableModel.addRow(new Object[]{
                     lr.getStudentName(),
@@ -165,10 +222,10 @@ public class StudentManagementPanel extends JPanel {
         }
     }
 
-    // Arama kartlarını oluşturur (Stil temizlendi)
     private JPanel createCard(String title) {
         JPanel card = new JPanel(new MigLayout("wrap, fillx, insets 20", "[grow]", "[]10[]"));
         card.setBackground(Color.WHITE);
+        card.setBorder(BorderFactory.createLineBorder(new Color(230, 230, 230), 1));
 
         JLabel lblTitle = new JLabel(title);
         lblTitle.putClientProperty(FlatClientProperties.STYLE, "font: SansSerif bold; foreground: #7f8c8d");
@@ -176,13 +233,13 @@ public class StudentManagementPanel extends JPanel {
         return card;
     }
 
-    // Buton oluşturucu (Stil temizlendi)
     private JButton createButton(String text, Color bg) {
         JButton btn = new JButton(text);
         btn.setBackground(bg);
         btn.setForeground(Color.WHITE);
         btn.setFont(new Font("SansSerif", Font.BOLD, 12));
-        // FlatLaf stil stringleri (arc, margin) kaldırıldı
+        btn.setFocusPainted(false);
+        btn.setBorderPainted(false);
         return btn;
     }
 }

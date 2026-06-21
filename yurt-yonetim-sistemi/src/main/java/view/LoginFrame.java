@@ -37,14 +37,16 @@ public class LoginFrame extends JFrame {
         JPanel panel = new JPanel() {
             private Image bgImage;
 
+            // Arka plan resmini yükleme bloğu
             {
                 try {
-                    // Resmi yüklemeye çalış
+                    // 1. Önce kaynaklardan (resources) dene (En doğrusu budur)
                     java.net.URL url = getClass().getResource("/2.jpeg");
+
                     if (url != null) {
                         bgImage = javax.imageio.ImageIO.read(url);
                     } else {
-                        // IDE içinden çalışıyorsa alternatif yol
+                        // 2. Bulamazsa dosya yolundan dene (IDE içi çalışma)
                         java.io.File f = new java.io.File("src/main/resources/2.jpeg");
                         if (f.exists()) {
                             bgImage = javax.imageio.ImageIO.read(f);
@@ -63,11 +65,11 @@ public class LoginFrame extends JFrame {
                     // Resmi panele sığdır
                     g.drawImage(bgImage, 0, 0, getWidth(), getHeight(), this);
 
-                    // Yazıların okunması için karartma efekti
+                    // Yazıların okunması için karartma efekti (Siyah tül)
                     g.setColor(new Color(0, 0, 0, 100));
                     g.fillRect(0, 0, getWidth(), getHeight());
                 } else {
-                    // Resim yoksa yeşil gradient arka plan
+                    // Resim yoksa yeşil gradient arka plan yap
                     Graphics2D g2d = (Graphics2D) g;
                     g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
                     GradientPaint gp = new GradientPaint(0, 0, new Color(31, 31, 31),
@@ -80,17 +82,38 @@ public class LoginFrame extends JFrame {
 
         panel.setLayout(new MigLayout("wrap, align center center", "[]", "[]20[]"));
 
-        // Logo Alanı
+        // --- LOGO EKLEME KISMI (DÜZELTİLDİ) ---
         JLabel lblLogo = new JLabel();
-        ImageIcon logoIcon = new ImageIcon("src/main/resources/kyk.png");
-        if (logoIcon.getIconWidth() > 0) {
+        ImageIcon logoIcon = null;
+
+        try {
+            // 1. Classpath üzerinden yüklemeyi dene (/kyk.png)
+            java.net.URL logoUrl = getClass().getResource("/kyk.png");
+            if (logoUrl != null) {
+                logoIcon = new ImageIcon(logoUrl);
+            } else {
+                // 2. Dosya sisteminden yüklemeyi dene
+                java.io.File f = new java.io.File("src/main/resources/kyk.png");
+                if (f.exists()) {
+                    logoIcon = new ImageIcon(f.getAbsolutePath());
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Logo yüklenirken hata oluştu: " + e.getMessage());
+        }
+
+        // Logo bulunduysa ekle, bulunamadıysa yazı göster
+        if (logoIcon != null && logoIcon.getIconWidth() > 0) {
+            // Logoyu biraz küçült (150px genişlik)
             Image scaledLogo = logoIcon.getImage().getScaledInstance(150, -1, Image.SCALE_SMOOTH);
             lblLogo.setIcon(new ImageIcon(scaledLogo));
         } else {
+            // Logo yoksa şık bir yazı göster
             lblLogo.setText("KYKLife");
             lblLogo.putClientProperty(FlatClientProperties.STYLE, "font: Serif bold +30; foreground: #fff");
         }
         panel.add(lblLogo);
+        // ----------------------------------------
 
         JLabel lblSlogan = new JLabel("Yurt Yönetiminde Modern Çözüm");
         lblSlogan.putClientProperty(FlatClientProperties.STYLE, "font: SansSerif regular +4; foreground: #eee");
@@ -124,7 +147,7 @@ public class LoginFrame extends JFrame {
         // Şifre
         txtPassword = new JPasswordField();
         txtPassword.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "••••••");
-        // 'showRevealButton' FlatLaf'ın desteklediği güvenli bir özelliktir, kalabilir.
+        // Şifre göster/gizle butonu
         txtPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
 
         JLabel lblPass = new JLabel("Şifre");
@@ -137,10 +160,11 @@ public class LoginFrame extends JFrame {
         btnLogin.addActionListener(e -> handleLogin());
 
         // Buton Stili (Java koduyla güvenli stil)
-        btnLogin.setBackground(new Color(118, 142, 82)); // Palm Leaf (Yeşil)
+        btnLogin.setBackground(new Color(118, 142, 82)); // Yeşil ton
         btnLogin.setForeground(Color.WHITE);
         btnLogin.setFont(new Font("SansSerif", Font.BOLD, 14));
-        // Stil stringi kaldırıldı (Unknown style hatasını önlemek için)
+        btnLogin.setFocusPainted(false);
+        btnLogin.setBorderPainted(false);
 
         panel.add(btnLogin, "h 50!, gaptop 20");
 
@@ -152,8 +176,13 @@ public class LoginFrame extends JFrame {
 
     // Giriş işlemini yöneten metot
     private void handleLogin() {
-        String user = txtUsername.getText();
-        String pass = new String(txtPassword.getPassword());
+        String user = txtUsername.getText().trim();
+        String pass = new String(txtPassword.getPassword()).trim();
+
+        if (user.isEmpty() || pass.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Lütfen tüm alanları doldurunuz.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
         btnLogin.setEnabled(false);
         btnLogin.setText("Lütfen bekleyin...");
